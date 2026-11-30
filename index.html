@@ -130,7 +130,7 @@ th{background:#eef2f7;position:sticky;top:0;white-space:nowrap}
     <form id="f" onsubmit="saveRecord(event)">
       <input type="hidden" id="id">
       <div class="grid">
-        <div><label>الكود (تلقائي)</label><input id="code" readonly placeholder="يتولد تلقائياً بعد الحفظ"></div>
+        <div><label>الكود *</label><input id="code" required placeholder="اكتب كود الجهاز" autocomplete="off"></div>
         <div><label>الفرع *</label><input id="branch" list="branches" required></div>
         <div><label>اسم العميل</label><input id="customer_name" list="customers"></div>
         <div><label>اسم الشركة</label><input id="company_name" list="companies"></div>
@@ -275,10 +275,10 @@ const NEXT = {
 };
 const FIELDS = ['code','branch','customer_name','company_name','device_type','brand','color','capacity','serial_number','status','fault_reason','engineer','required_components','maintenance_notes','received_date','delivery_date','cost','price','profit'];
 const FIN = ['cost','price','profit'];   // الحقول المالية: للمدير فقط
-const SAVE_FIELDS = FIELDS.filter(k => k!=='code' && !FIN.includes(k));
+const SAVE_FIELDS = FIELDS.filter(k => !FIN.includes(k));
 const vf = () => FIELDS.filter(k => !FIN.includes(k) || IS_ADMIN);   // الحقول المرئية حسب الصلاحية
 const HEAD = {code:'الكود',branch:'الفرع',customer_name:'اسم العميل',company_name:'اسم الشركة',device_type:'نوع الجهاز',brand:'البراند',color:'لون الجهاز',capacity:'قدرة الجهاز',serial_number:'السريال نمبر',status:'الحالة',fault_reason:'العطل / سبب العطل',engineer:'مهندس الصيانة',required_components:'قطع الغيار / المكونات المطلوبة',maintenance_notes:'بيان الصيانة',received_date:'تاريخ الاستلام',delivery_date:'تاريخ التسليم',cost:'التكلفة',price:'سعر الصيانة',profit:'الربح'};
-const IMPORT_MAP = {'الفرع':'branch','فرع':'branch','اسم العميل':'customer_name','العميل':'customer_name','اسم الشركه':'company_name','اسم الشركة':'company_name','الشركة':'company_name','الشركه':'company_name','نوع الجهاز':'device_type','البراند':'brand','لون الجهاز':'color','اللون':'color','قدرة الجهاز':'capacity','القدرة':'capacity','السريال نمبر':'serial_number','السريال':'serial_number','الحالة':'status','الحاله':'status','العطل / سبب العطل':'fault_reason','العطل':'fault_reason','سبب العطل':'fault_reason','مهندس الصيانة':'engineer','مهندس الصيانة المسئول':'engineer','المكونات المطلوبة':'required_components','المكونات المطلوبة للصيانة':'required_components','تاريخ الاستلام':'received_date','تاريخ الوارد':'received_date','تاريخ التسليم':'delivery_date','تاريخ التسليم للعميل':'delivery_date','قيمة الصيانة':'price','سعر الصيانة':'price','السعر':'price','التكلفة':'cost','بيان الصيانة':'maintenance_notes'};
+const IMPORT_MAP = {'الكود':'code','كود':'code','كود الجهاز':'code','الفرع':'branch','فرع':'branch','اسم العميل':'customer_name','العميل':'customer_name','اسم الشركه':'company_name','اسم الشركة':'company_name','الشركة':'company_name','الشركه':'company_name','نوع الجهاز':'device_type','البراند':'brand','لون الجهاز':'color','اللون':'color','قدرة الجهاز':'capacity','القدرة':'capacity','السريال نمبر':'serial_number','السريال':'serial_number','الحالة':'status','الحاله':'status','العطل / سبب العطل':'fault_reason','العطل':'fault_reason','سبب العطل':'fault_reason','مهندس الصيانة':'engineer','مهندس الصيانة المسئول':'engineer','المكونات المطلوبة':'required_components','المكونات المطلوبة للصيانة':'required_components','تاريخ الاستلام':'received_date','تاريخ الوارد':'received_date','تاريخ التسليم':'delivery_date','تاريخ التسليم للعميل':'delivery_date','قيمة الصيانة':'price','سعر الصيانة':'price','السعر':'price','التكلفة':'cost','بيان الصيانة':'maintenance_notes'};
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -441,10 +441,13 @@ async function saveRecord(e){
   rec.parts = parts; rec.final_checks = collectChecks();
   const cost = Number($('cost').value||0), price = Number($('price').value||0);
   rec.status = $('status').value;
+  if(!rec.code){ show($('formMsg'),'err','اكتب كود الجهاز'); return; }
   if(!rec.customer_name && !rec.company_name){ show($('formMsg'),'err','اكتب اسم العميل أو اسم الشركة على الأقل'); return; }
   if(!rec.device_type){ show($('formMsg'),'err','اختر نوع الجهاز'); return; }
   if(rec.status==='تم التسليم' && !rec.delivery_date) rec.delivery_date = today();
   const id = $('id').value;
+  const dupCode = all.find(r => (r.code||'').toLowerCase()===rec.code.toLowerCase() && r.id!==id);
+  if(dupCode){ show($('formMsg'),'err','الكود '+rec.code+' مستخدم بالفعل لجهاز آخر'); return; }
   if(!id && rec.serial_number){
     const dup = all.find(r => (r.serial_number||'').toLowerCase()===rec.serial_number.toLowerCase());
     if(dup && !confirm(`السريال ${rec.serial_number} مسجل من قبل بالكود ${dup.code}. هل تريد التسجيل مرة أخرى؟`)) return;
@@ -460,7 +463,7 @@ async function saveRecord(e){
     if(error){ show($('formMsg'),'err',dbErr(error)); return; }
     const ce = IS_ADMIN && data ? await saveCost(data.id, cost, price) : null;
     resetForm();
-    show($('formMsg'), ce?'err':'ok', ce ? 'تم الحفظ (الكود '+(data?.code||'')+') لكن تعذر حفظ التكلفة: '+ce.message : 'تم الحفظ. كود الجهاز: ' + (data?.code||''));
+    show($('formMsg'), ce?'err':'ok', ce ? 'تم الحفظ (الكود '+(data?.code||'')+') لكن تعذر حفظ التكلفة: '+ce.message : 'تم الحفظ. كود الجهاز: ' + (data?.code||rec.code));
     await loadAll();
   }
 }
@@ -623,6 +626,7 @@ function collectChecks(){ const o = {}; CHECKS.forEach(([k]) => { o[k] = $('chk_
 function setAllChecks(){ const all_ = CHECKS.every(([k]) => $('chk_'+k).checked); CHECKS.forEach(([k]) => { $('chk_'+k).checked = !all_; }); }
 function dbErr(e){
   const m = e.message || '';
+  if(/duplicate key|unique/i.test(m) && /code/i.test(m)) return 'الكود مستخدم بالفعل لجهاز آخر';
   return /parts|final_checks|maintenance_notes|schema cache|column/i.test(m)
     ? 'تعذر الحفظ: '+m+' — شغّل ملف update_v4.sql في Supabase SQL Editor أولاً.' : 'تعذر الحفظ: '+m;
 }
@@ -736,7 +740,7 @@ function previewCSV(e){
       if(!o.company_name && !o.customer_name){ skipped++; return; }
       const dt = normType(o.device_type); if(o.device_type && !dt) badType++;
       const st = normStatus(o.status);
-      importRows.push({ branch:o.branch||null, customer_name:o.customer_name||null, company_name:o.company_name||null, device_type:dt, brand:o.brand||null, color:o.color||null,
+      importRows.push({ code:o.code||null, branch:o.branch||null, customer_name:o.customer_name||null, company_name:o.company_name||null, device_type:dt, brand:o.brand||null, color:o.color||null,
         capacity:o.capacity||null, serial_number:o.serial_number||null, status:st, fault_reason:o.fault_reason||null, engineer:o.engineer||null,
         required_components:o.required_components||null, received_date:normDate(o.received_date)||today(),
         delivery_date:normDate(o.delivery_date) || (st==='تم التسليم'?today():null), maintenance_notes:o.maintenance_notes||null, cost:num(o.cost), price:num(o.price) });
