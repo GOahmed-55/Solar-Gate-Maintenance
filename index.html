@@ -446,7 +446,7 @@ async function saveRecord(e){
   if(!rec.device_type){ show($('formMsg'),'err','اختر نوع الجهاز'); return; }
   if(rec.status==='تم التسليم' && !rec.delivery_date) rec.delivery_date = today();
   const id = $('id').value;
-  const dupCode = all.find(r => (r.code||'').toLowerCase()===rec.code.toLowerCase() && r.id!==id);
+  const dupCode = all.find(r => (r.code||'').toLowerCase()===rec.code.toLowerCase() && String(r.id)!==String(id));
   if(dupCode){ show($('formMsg'),'err','الكود '+rec.code+' مستخدم بالفعل لجهاز آخر'); return; }
   if(!id && rec.serial_number){
     const dup = all.find(r => (r.serial_number||'').toLowerCase()===rec.serial_number.toLowerCase());
